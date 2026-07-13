@@ -1,0 +1,807 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Aerie — Sensor Network Monitor</title>
+    <style>
+      @import url("https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap");
+
+      :root {
+        --bg: #0c1420;
+        --bg-panel: #121c2c;
+        --bg-panel-raised: #172438;
+        --border: rgba(237, 238, 242, 0.08);
+        --border-strong: rgba(237, 238, 242, 0.14);
+        --teal: #3eb6a0;
+        --teal-dim: rgba(62, 182, 160, 0.15);
+        --amber: #e8a23d;
+        --amber-dim: rgba(232, 162, 61, 0.15);
+        --red: #d1495b;
+        --red-dim: rgba(209, 73, 91, 0.15);
+        --text: #edeef2;
+        --text-muted: #8993a4;
+        --text-faint: #5b6472;
+        --font-display: "Space Grotesk", sans-serif;
+        --font-body: "Inter", sans-serif;
+        --font-mono: "JetBrains Mono", monospace;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        background: radial-gradient(circle at 15% 0%, #101b2a 0%, var(--bg) 45%);
+        color: var(--text);
+        font-family: var(--font-body);
+        min-height: 100vh;
+        display: grid;
+        grid-template-columns: 240px 1fr;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          animation-duration: 0.001ms !important;
+          transition-duration: 0.001ms !important;
+        }
+      }
+
+      /* ---------- Sidebar ---------- */
+      aside {
+        background: var(--bg-panel);
+        border-right: 1px solid var(--border);
+        padding: 28px 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 32px;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .brand-mark {
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
+        background: linear-gradient(135deg, var(--teal), #2a8577);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-family: var(--font-display);
+        font-weight: 700;
+        font-size: 15px;
+        color: #08130f;
+        flex-shrink: 0;
+      }
+      .brand-name {
+        font-family: var(--font-display);
+        font-weight: 600;
+        font-size: 18px;
+        letter-spacing: 0.02em;
+      }
+      .brand-sub {
+        font-size: 10.5px;
+        color: var(--text-faint);
+        font-family: var(--font-mono);
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+
+      nav {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .nav-label {
+        font-size: 10.5px;
+        color: var(--text-faint);
+        font-family: var(--font-mono);
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        margin: 10px 6px 6px;
+      }
+      .nav-item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 9px 10px;
+        border-radius: 8px;
+        color: var(--text-muted);
+        font-size: 13.5px;
+        font-weight: 500;
+        cursor: pointer;
+        transition:
+          background 0.15s,
+          color 0.15s;
+      }
+      .nav-item:hover {
+        background: var(--bg-panel-raised);
+        color: var(--text);
+      }
+      .nav-item.active {
+        background: var(--teal-dim);
+        color: var(--teal);
+      }
+      .nav-icon {
+        width: 16px;
+        height: 16px;
+        flex-shrink: 0;
+        opacity: 0.9;
+      }
+
+      .station-list {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+      }
+      .station-row {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding: 8px 10px;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: background 0.15s;
+      }
+      .station-row:hover {
+        background: var(--bg-panel-raised);
+      }
+      .station-row.selected {
+        background: var(--bg-panel-raised);
+        box-shadow: inset 2px 0 0 var(--teal);
+      }
+      .status-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        flex-shrink: 0;
+      }
+      .status-dot.good {
+        background: var(--teal);
+        box-shadow: 0 0 6px var(--teal);
+      }
+      .status-dot.moderate {
+        background: var(--amber);
+        box-shadow: 0 0 6px var(--amber);
+      }
+      .status-dot.alert {
+        background: var(--red);
+        box-shadow: 0 0 6px var(--red);
+      }
+      .station-name {
+        font-size: 12.5px;
+        color: var(--text-muted);
+      }
+      .station-row.selected .station-name {
+        color: var(--text);
+      }
+
+      .sidebar-footer {
+        margin-top: auto;
+        font-size: 11px;
+        color: var(--text-faint);
+        font-family: var(--font-mono);
+      }
+
+      /* ---------- Main ---------- */
+      main {
+        padding: 26px 34px 40px;
+        overflow-x: hidden;
+      }
+
+      .topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 26px;
+        padding-bottom: 18px;
+        border-bottom: 1px solid var(--border);
+      }
+      .topbar h1 {
+        font-family: var(--font-display);
+        font-size: 21px;
+        font-weight: 600;
+      }
+      .topbar .breadcrumb {
+        font-size: 12px;
+        color: var(--text-faint);
+        font-family: var(--font-mono);
+        margin-top: 3px;
+      }
+      .live-badge {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        background: var(--bg-panel);
+        border: 1px solid var(--border);
+        padding: 7px 13px 7px 11px;
+        border-radius: 100px;
+        font-family: var(--font-mono);
+        font-size: 11.5px;
+        color: var(--text-muted);
+      }
+      .live-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--teal);
+        animation: livepulse 2s ease-in-out infinite;
+      }
+      @keyframes livepulse {
+        0%,
+        100% {
+          opacity: 1;
+          box-shadow: 0 0 0 0 rgba(62, 182, 160, 0.5);
+        }
+        50% {
+          opacity: 0.6;
+          box-shadow: 0 0 0 5px rgba(62, 182, 160, 0);
+        }
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: 1.3fr 1fr 1fr 1fr;
+        gap: 18px;
+        margin-bottom: 18px;
+      }
+
+      .card {
+        background: var(--bg-panel);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 20px;
+        transition:
+          border-color 0.2s,
+          transform 0.2s;
+      }
+      .card:hover {
+        border-color: var(--border-strong);
+      }
+
+      .card-label {
+        font-size: 11px;
+        font-family: var(--font-mono);
+        color: var(--text-faint);
+        text-transform: uppercase;
+        letter-spacing: 0.07em;
+        margin-bottom: 10px;
+      }
+
+      /* Hero card */
+      .hero-card {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        min-height: 210px;
+      }
+      .hero-top {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+      }
+      .hero-value {
+        font-family: var(--font-display);
+        font-size: 56px;
+        font-weight: 700;
+        line-height: 1;
+        color: var(--text);
+      }
+      .hero-unit {
+        font-size: 14px;
+        color: var(--text-muted);
+        font-family: var(--font-mono);
+      }
+      .hero-tag {
+        font-size: 11.5px;
+        font-weight: 600;
+        padding: 4px 10px;
+        border-radius: 100px;
+        background: var(--teal-dim);
+        color: var(--teal);
+        font-family: var(--font-mono);
+      }
+      .waveform {
+        width: 100%;
+        height: 64px;
+        margin-top: 8px;
+      }
+      .waveform path {
+        fill: none;
+        stroke: var(--teal);
+        stroke-width: 1.8;
+        stroke-dasharray: 500;
+        stroke-dashoffset: 500;
+        animation:
+          draw 2.4s ease-out forwards,
+          flicker 3.5s ease-in-out 2.4s infinite;
+      }
+      @keyframes draw {
+        to {
+          stroke-dashoffset: 0;
+        }
+      }
+      @keyframes flicker {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.75;
+        }
+      }
+
+      /* Metric cards */
+      .metric-value {
+        font-family: var(--font-display);
+        font-size: 30px;
+        font-weight: 600;
+      }
+      .metric-delta {
+        font-size: 12px;
+        font-family: var(--font-mono);
+        margin-top: 6px;
+      }
+      .metric-delta.up {
+        color: var(--amber);
+      }
+      .metric-delta.down {
+        color: var(--teal);
+      }
+      .metric-delta.flat {
+        color: var(--text-faint);
+      }
+
+      /* Trend + map row */
+      .row2 {
+        display: grid;
+        grid-template-columns: 1.6fr 1fr;
+        gap: 18px;
+        margin-bottom: 18px;
+      }
+
+      .trend-card {
+        padding-bottom: 10px;
+      }
+      .trend-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 14px;
+      }
+      .trend-head h3 {
+        font-family: var(--font-display);
+        font-size: 15px;
+        font-weight: 600;
+      }
+      .legend {
+        display: flex;
+        gap: 14px;
+        font-size: 11px;
+        color: var(--text-muted);
+        font-family: var(--font-mono);
+      }
+      .legend span {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+      }
+      .legend i {
+        width: 8px;
+        height: 8px;
+        border-radius: 2px;
+        display: inline-block;
+      }
+
+      .chart-svg {
+        width: 100%;
+        height: 180px;
+      }
+      .grid-line {
+        stroke: var(--border);
+        stroke-width: 1;
+      }
+      .chart-line {
+        fill: none;
+        stroke-width: 2;
+      }
+      .chart-area {
+        opacity: 0.12;
+      }
+
+      /* Station grid map (abstract, not literal geography) */
+      .map-card {
+        display: flex;
+        flex-direction: column;
+      }
+      .city-grid {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        grid-template-rows: repeat(5, 1fr);
+        gap: 6px;
+        flex: 1;
+        margin-top: 6px;
+      }
+      .block {
+        background: var(--bg-panel-raised);
+        border-radius: 3px;
+        position: relative;
+      }
+      .block .status-dot {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: 9px;
+        height: 9px;
+      }
+
+      /* Alerts table */
+      .table-card {
+        padding: 0;
+        overflow: hidden;
+      }
+      .table-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 18px 20px 12px;
+      }
+      .table-head h3 {
+        font-family: var(--font-display);
+        font-size: 15px;
+        font-weight: 600;
+      }
+      .view-all {
+        font-size: 12px;
+        color: var(--teal);
+        font-family: var(--font-mono);
+        cursor: pointer;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      thead th {
+        text-align: left;
+        font-size: 10.5px;
+        font-family: var(--font-mono);
+        color: var(--text-faint);
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        padding: 10px 20px;
+        border-top: 1px solid var(--border);
+        border-bottom: 1px solid var(--border);
+        font-weight: 500;
+      }
+      tbody td {
+        padding: 13px 20px;
+        font-size: 13px;
+        color: var(--text-muted);
+        border-bottom: 1px solid var(--border);
+      }
+      tbody tr:last-child td {
+        border-bottom: none;
+      }
+      tbody tr {
+        transition: background 0.15s;
+      }
+      tbody tr:hover {
+        background: var(--bg-panel-raised);
+      }
+      td.mono {
+        font-family: var(--font-mono);
+        font-size: 12px;
+      }
+      td.station-cell {
+        color: var(--text);
+        font-weight: 500;
+      }
+      .level-pill {
+        display: inline-block;
+        padding: 3px 9px;
+        border-radius: 100px;
+        font-size: 11px;
+        font-family: var(--font-mono);
+        font-weight: 500;
+      }
+      .level-pill.good {
+        background: var(--teal-dim);
+        color: var(--teal);
+      }
+      .level-pill.moderate {
+        background: var(--amber-dim);
+        color: var(--amber);
+      }
+      .level-pill.alert {
+        background: var(--red-dim);
+        color: var(--red);
+      }
+
+      @media (max-width: 1100px) {
+        body {
+          grid-template-columns: 1fr;
+        }
+        aside {
+          display: none;
+        }
+        .grid {
+          grid-template-columns: 1fr 1fr;
+        }
+        .row2 {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <aside>
+      <div class="brand">
+        <div class="brand-mark">A</div>
+        <div>
+          <div class="brand-name">Aerie</div>
+          <div class="brand-sub">Sensor Network</div>
+        </div>
+      </div>
+
+      <nav>
+        <div class="nav-item active">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="7" height="9" rx="1.5" />
+            <rect x="14" y="3" width="7" height="5" rx="1.5" />
+            <rect x="14" y="12" width="7" height="9" rx="1.5" />
+            <rect x="3" y="16" width="7" height="5" rx="1.5" />
+          </svg>
+          Overview
+        </div>
+        <div class="nav-item">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7z" />
+            <circle cx="12" cy="9" r="2.5" />
+          </svg>
+          Stations
+        </div>
+        <div class="nav-item">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+            <line x1="12" y1="9" x2="12" y2="13" />
+            <line x1="12" y1="17" x2="12.01" y2="17" />
+          </svg>
+          Alerts
+        </div>
+        <div class="nav-item">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 3v18h18" />
+            <path d="M7 15l4-6 4 3 5-8" />
+          </svg>
+          Reports
+        </div>
+      </nav>
+
+      <div>
+        <div class="nav-label">Stations</div>
+        <div class="station-list" id="stationList">
+          <div class="station-row" data-status="good"><span class="status-dot good"></span><span class="station-name">Riverside Park</span></div>
+          <div class="station-row" data-status="moderate">
+            <span class="status-dot moderate"></span><span class="station-name">Harbor District</span>
+          </div>
+          <div class="station-row selected" data-status="good">
+            <span class="status-dot good"></span><span class="station-name">Midtown Core</span>
+          </div>
+          <div class="station-row" data-status="good"><span class="status-dot good"></span><span class="station-name">Greenbelt West</span></div>
+          <div class="station-row" data-status="alert"><span class="status-dot alert"></span><span class="station-name">Old Quarter</span></div>
+        </div>
+      </div>
+
+      <div class="sidebar-footer">v2.4.1 · synced 12s ago</div>
+    </aside>
+
+    <main>
+      <div class="topbar">
+        <div>
+          <h1>Midtown Core</h1>
+          <div class="breadcrumb">STATION-04 · 41.882° N, 87.629° W</div>
+        </div>
+        <div class="live-badge"><span class="live-dot"></span> LIVE · updated 00:03 ago</div>
+      </div>
+
+      <div class="grid">
+        <div class="card hero-card">
+          <div>
+            <div class="card-label">Air Quality Index</div>
+            <div class="hero-top">
+              <div class="hero-value">42<span class="hero-unit"> AQI</span></div>
+              <div class="hero-tag">GOOD</div>
+            </div>
+          </div>
+          <svg class="waveform" viewBox="0 0 300 64" preserveAspectRatio="none">
+            <path
+              d="M0,32 L20,32 L28,14 L36,50 L44,32 L70,32 L78,20 L86,44 L94,32 L130,32 L138,8 L146,56 L154,32 L190,32 L198,22 L206,42 L214,32 L250,32 L258,16 L266,48 L274,32 L300,32"
+            />
+          </svg>
+        </div>
+
+        <div class="card">
+          <div class="card-label">Temperature</div>
+          <div class="metric-value">24.3°C</div>
+          <div class="metric-delta up">↑ 1.2° vs yesterday</div>
+        </div>
+
+        <div class="card">
+          <div class="card-label">Humidity</div>
+          <div class="metric-value">58%</div>
+          <div class="metric-delta flat">— steady</div>
+        </div>
+
+        <div class="card">
+          <div class="card-label">PM2.5</div>
+          <div class="metric-value">9 µg/m³</div>
+          <div class="metric-delta down">↓ 3 vs yesterday</div>
+        </div>
+      </div>
+
+      <div class="row2">
+        <div class="card trend-card">
+          <div class="trend-head">
+            <h3>24-hour trend</h3>
+            <div class="legend">
+              <span><i style="background: var(--teal)"></i>AQI</span>
+              <span><i style="background: var(--amber)"></i>PM2.5 ×3</span>
+            </div>
+          </div>
+          <svg class="chart-svg" viewBox="0 0 560 180" preserveAspectRatio="none">
+            <line class="grid-line" x1="0" y1="20" x2="560" y2="20" />
+            <line class="grid-line" x1="0" y1="70" x2="560" y2="70" />
+            <line class="grid-line" x1="0" y1="120" x2="560" y2="120" />
+            <line class="grid-line" x1="0" y1="170" x2="560" y2="170" />
+
+            <path
+              class="chart-area"
+              fill="var(--teal)"
+              d="M0,110 L40,100 L80,115 L120,90 L160,95 L200,70 L240,85 L280,60 L320,75 L360,55 L400,65 L440,50 L480,60 L520,45 L560,50 L560,180 L0,180 Z"
+            />
+            <path
+              class="chart-line"
+              stroke="var(--teal)"
+              d="M0,110 L40,100 L80,115 L120,90 L160,95 L200,70 L240,85 L280,60 L320,75 L360,55 L400,65 L440,50 L480,60 L520,45 L560,50"
+            />
+            <path
+              class="chart-line"
+              stroke="var(--amber)"
+              d="M0,150 L40,145 L80,155 L120,140 L160,148 L200,130 L240,138 L280,125 L320,132 L360,120 L400,124 L440,115 L480,120 L520,110 L560,113"
+            />
+          </svg>
+        </div>
+
+        <div class="card map-card">
+          <div class="card-label">Network map</div>
+          <div class="city-grid" id="cityGrid"></div>
+        </div>
+      </div>
+
+      <div class="card table-card">
+        <div class="table-head">
+          <h3>Recent alerts</h3>
+          <span class="view-all">View all →</span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Station</th>
+              <th>Metric</th>
+              <th>Reading</th>
+              <th>Level</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="mono">14:32:08</td>
+              <td class="station-cell">Old Quarter</td>
+              <td>PM2.5</td>
+              <td class="mono">86 µg/m³</td>
+              <td><span class="level-pill alert">Alert</span></td>
+            </tr>
+            <tr>
+              <td class="mono">13:58:41</td>
+              <td class="station-cell">Harbor District</td>
+              <td>Ozone</td>
+              <td class="mono">0.071 ppm</td>
+              <td><span class="level-pill moderate">Moderate</span></td>
+            </tr>
+            <tr>
+              <td class="mono">12:04:15</td>
+              <td class="station-cell">Old Quarter</td>
+              <td>NO₂</td>
+              <td class="mono">54 ppb</td>
+              <td><span class="level-pill moderate">Moderate</span></td>
+            </tr>
+            <tr>
+              <td class="mono">09:47:53</td>
+              <td class="station-cell">Riverside Park</td>
+              <td>AQI</td>
+              <td class="mono">38</td>
+              <td><span class="level-pill good">Good</span></td>
+            </tr>
+            <tr>
+              <td class="mono">08:12:29</td>
+              <td class="station-cell">Greenbelt West</td>
+              <td>Humidity</td>
+              <td class="mono">91%</td>
+              <td><span class="level-pill moderate">Moderate</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </main>
+
+    <script>
+      // Station selection interaction
+      document.querySelectorAll(".station-row").forEach((row) => {
+        row.addEventListener("click", () => {
+          document.querySelectorAll(".station-row").forEach((r) => r.classList.remove("selected"));
+          row.classList.add("selected");
+          document.querySelector(".topbar h1").textContent = row.querySelector(".station-name").textContent;
+        });
+      });
+
+      // Build abstract city-grid map with station status dots scattered in blocks
+      const grid = document.getElementById("cityGrid");
+      const statuses = [
+        "",
+        "",
+        "good",
+        "",
+        "",
+        "moderate",
+        "",
+        "good",
+        "",
+        "",
+        "",
+        "alert",
+        "",
+        "",
+        "good",
+        "good",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+      ];
+      for (let i = 0; i < 30; i++) {
+        const b = document.createElement("div");
+        b.className = "block";
+        const s = statuses[i];
+        if (s) {
+          b.innerHTML = `<span class="status-dot ${s}"></span>`;
+        }
+        grid.appendChild(b);
+      }
+
+      // Simulate a subtle live update on the "updated Xs ago" label
+      let secs = 3;
+      setInterval(() => {
+        secs++;
+        const badge = document.querySelector(".live-badge");
+        badge.lastChild.textContent = ` updated 00:${String(secs % 60).padStart(2, "0")} ago`;
+      }, 1000);
+    </script>
+  </body>
+</html>
